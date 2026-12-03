@@ -74,6 +74,8 @@ def health():
         "model": meta.get("model"),
         "model_roc_auc": meta["roc_auc"],
         "n_features": len(meta["features"]),
+        "trained_at": meta.get("trained_at"),
+        "data_end": meta.get("data_end"),
     }
 
 

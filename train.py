@@ -6,7 +6,8 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit, cross_val_score
 from sklearn.metrics import roc_auc_score, accuracy_score
 from features import TICKERS, download, build_features
-
+import os
+from datetime import datetime, timezone
 
 def make_dataset():
     nifty, vix, us, usvix = (download(t, start="2012-01-01") for t in TICKERS)
@@ -65,8 +66,31 @@ if __name__ == "__main__":
             if best is None or cv_auc > best[1]:      # choose by CV, never by test
                 best = (name, cv_auc, auc, model)
 
-    name, cv_auc, auc, model = best
+        name, cv_auc, auc, model = best
     print(f"Selected: {name} (CV {cv_auc:.3f}, test {auc:.3f})")
-    joblib.dump(model, "models/model.joblib")
-    json.dump({"features": FEATURES, "roc_auc": auc, "cv_roc_auc": cv_auc, "model": name},
-              open("models/metadata.json", "w"))
+
+    MIN_TEST_AUC = 0.65   # sanity floor
+    MAX_CV_DROP = 0.02    # tolerance versus the current model
+
+    old_cv = None
+    if os.path.exists("models/metadata.json"):
+        with open("models/metadata.json") as f:
+            old_cv = json.load(f).get("cv_roc_auc")
+
+    promote = auc >= MIN_TEST_AUC and (old_cv is None or cv_auc >= old_cv - MAX_CV_DROP)
+    if promote:
+        joblib.dump(model, "models/model.joblib")
+        with open("models/metadata.json", "w") as f:
+            json.dump({
+                "features": FEATURES,
+                "roc_auc": auc,
+                "cv_roc_auc": cv_auc,
+                "model": name,
+                "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "data_end": str(data.index[-1].date()),
+                "n_rows": len(data),
+            }, f)
+        print("PROMOTED: new model saved")
+    else:
+        print(f"NOT promoted (test AUC {auc:.3f}, new CV {cv_auc:.3f}, old CV {old_cv}). "
+              "Keeping the existing model.")
