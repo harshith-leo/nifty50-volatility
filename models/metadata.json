@@ -1,0 +1,1 @@
+{"features": ["ret_1d", "ret_5d", "abs_ret_1d", "neg_days_10", "vol_5d", "vol_10d", "vol_20d", "vol_60d", "vol_ratio", "vol_of_vol", "range_1d", "range_5d", "parkinson_10d", "drawdown_60d", "vix", "vix_chg_5d", "vix_z20", "vix_vs_rv", "us_ret_1d", "us_ret_5d", "us_vix"], "roc_auc": 0.7200905427041351, "cv_roc_auc": 0.7184099603899993, "model": "ensemble"}
