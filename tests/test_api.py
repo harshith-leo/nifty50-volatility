@@ -1,3 +1,4 @@
+import pandas as pd
 import json
 from fastapi.testclient import TestClient
 from api.main import app
@@ -47,3 +48,28 @@ def test_predict_wrong_type():
     bad[meta["features"][0]] = "abc"
     r = client.post("/predict", json={"features": bad})
     assert r.status_code == 422
+
+import api.main as m
+
+
+def test_predict_latest(monkeypatch):
+    fake_row = pd.Series({name: 0.01 for name in meta["features"]})
+    monkeypatch.setattr(m, "fetch_latest_features",
+                        lambda: (fake_row, pd.Timestamp("2026-12-01")))
+    m._cache["result"] = None
+    r = client.get("/predict/latest")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["as_of"] == "2026-12-01"
+    assert 0 <= body["high_vol_probability"] <= 1
+    assert body["regime"] in ("HIGH", "LOW")
+    m._cache["result"] = None
+
+
+def test_predict_latest_data_failure(monkeypatch):
+    def boom():
+        raise RuntimeError("yahoo down")
+    monkeypatch.setattr(m, "fetch_latest_features", boom)
+    m._cache["result"] = None
+    r = client.get("/predict/latest")
+    assert r.status_code == 503

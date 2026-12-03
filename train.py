@@ -1,57 +1,20 @@
-import json, joblib, mlflow, numpy as np, pandas as pd, yfinance as yf
+import json, joblib, mlflow, numpy as np, pandas as pd
 from sklearn.ensemble import HistGradientBoostingClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import GridSearchCV, TimeSeriesSplit, cross_val_score
 from sklearn.metrics import roc_auc_score, accuracy_score
-
-
-def download(ticker):
-    d = yf.download(ticker, start="2012-01-01", auto_adjust=True, progress=False)
-    if isinstance(d.columns, pd.MultiIndex):
-        d.columns = d.columns.get_level_values(0)
-    return d
+from features import TICKERS, download, build_features
 
 
 def make_dataset():
-    nifty, vix, us, usvix = (download(t) for t in ["^NSEI", "^INDIAVIX", "^GSPC", "^VIX"])
+    nifty, vix, us, usvix = (download(t, start="2012-01-01") for t in TICKERS)
+    X = build_features(nifty, vix, us, usvix)
     r = np.log(nifty["Close"]).diff()
-    X = pd.DataFrame(index=nifty.index)
-
-    # returns and realised volatility
-    X["ret_1d"] = r
-    X["ret_5d"] = r.rolling(5).sum()
-    X["abs_ret_1d"] = r.abs()
-    X["neg_days_10"] = (r < 0).rolling(10).sum()
-    for w in (5, 10, 20, 60):
-        X[f"vol_{w}d"] = r.rolling(w).std()
-    X["vol_ratio"] = X["vol_5d"] / X["vol_20d"]
-    X["vol_of_vol"] = X["vol_5d"].rolling(20).std()
-
-    # range-based volatility
-    hl = np.log(nifty["High"] / nifty["Low"])
-    X["range_1d"] = (nifty["High"] - nifty["Low"]) / nifty["Close"]
-    X["range_5d"] = X["range_1d"].rolling(5).mean()
-    X["parkinson_10d"] = np.sqrt((hl ** 2).rolling(10).mean() / (4 * np.log(2)))
-    X["drawdown_60d"] = nifty["Close"] / nifty["Close"].rolling(60).max() - 1
-
-    # implied volatility (India VIX)
-    X["vix"] = vix["Close"].reindex(X.index).ffill()
-    X["vix_chg_5d"] = X["vix"].pct_change(5)
-    X["vix_z20"] = (X["vix"] - X["vix"].rolling(20).mean()) / X["vix"].rolling(20).std()
-    X["vix_vs_rv"] = (X["vix"] / 100 / np.sqrt(252)) / X["vol_20d"]
-
-    # global cues (US close is known before the next Indian open)
-    us_close = us["Close"].reindex(X.index).ffill()
-    X["us_ret_1d"] = np.log(us_close).diff()
-    X["us_ret_5d"] = np.log(us_close).diff(5)
-    X["us_vix"] = usvix["Close"].reindex(X.index).ffill()
-
     future_vol = r.rolling(5).std().shift(-5)
     y = (future_vol > X["vol_20d"]).astype(int)
     return X.assign(target=y).replace([np.inf, -np.inf], np.nan).dropna()
-
 
 if __name__ == "__main__":
     data = make_dataset()
