@@ -1,6 +1,8 @@
 # Nifty 50 Volatility Regime API
-**Live demo:** [nifty50-volatility.onrender.com/docs](https://nifty50-volatility.onrender.com/docs)
 
+![tests](https://github.com/harshith-leo/nifty50-volatility/actions/workflows/tests.yml/badge.svg)
+
+**Live demo:** [nifty50-volatility.onrender.com/docs](https://nifty50-volatility.onrender.com/docs)
 Predicts whether the next 5 trading days will be more volatile than the last 20,
 using Nifty 50, India VIX and S&P 500 data from Yahoo Finance.
 
