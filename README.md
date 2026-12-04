@@ -1,3 +1,16 @@
+## MLOps
+- CI: pytest on every push (GitHub Actions)
+- Weekly retraining on fresh Yahoo Finance data, with a promotion gate
+  (test AUC >= 0.65 and CV AUC within 0.02 of the current model)
+- Auto-redeploy on Render after each promoted model
+- `/health` reports `trained_at` and `data_end` so model freshness is visible
+
+## Limitations
+- Predicts volatility regime, not price direction
+- Depends on unofficial Yahoo Finance data, which can rate-limit
+- Free hosting sleeps when idle, so the first request can take about a minute
+- Educational project, not trading advice
+
 # Nifty 50 Volatility Regime API
 
 ![tests](https://github.com/harshith-leo/nifty50-volatility/actions/workflows/tests.yml/badge.svg)

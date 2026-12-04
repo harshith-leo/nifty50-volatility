@@ -73,3 +73,8 @@ def test_predict_latest_data_failure(monkeypatch):
     m._cache["result"] = None
     r = client.get("/predict/latest")
     assert r.status_code == 503
+
+def test_dashboard_page():
+    r = client.get("/dashboard")
+    assert r.status_code == 200
+    assert "Volatility" in r.text

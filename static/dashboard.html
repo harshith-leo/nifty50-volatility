@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nifty 50 Volatility Regime</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --text:#1a1d21; --muted:#6b7280; --high:#d92d20; --low:#12b76a; --line:#e5e7eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#0f1115; --card:#181b21; --text:#e8eaed; --muted:#9aa1ab; --line:#2a2e36; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:24px; background:var(--bg); color:var(--text);
+         font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  .wrap { max-width:760px; margin:0 auto; }
+  h1 { font-size:1.4rem; margin:0 0 4px; }
+  .sub { color:var(--muted); font-size:.9rem; margin-bottom:20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:16px; }
+  .regime { font-size:2.4rem; font-weight:700; }
+  .bar { height:12px; background:var(--line); border-radius:6px; overflow:hidden; margin:12px 0 6px; }
+  .fill { height:100%; width:0; transition:width .6s; background:var(--low); }
+  .row { display:flex; justify-content:space-between; color:var(--muted); font-size:.85rem; }
+  table { width:100%; border-collapse:collapse; font-size:.9rem; }
+  td { padding:6px 0; border-bottom:1px solid var(--line); }
+  td:last-child { text-align:right; font-variant-numeric: tabular-nums; }
+  .meta { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; }
+  .meta div span { display:block; color:var(--muted); font-size:.8rem; }
+  .err { color:var(--high); }
+  small { color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Nifty 50 Volatility Regime</h1>
+  <div class="sub">Will the next 5 trading days be more volatile than the last 20?</div>
+
+  <div class="card">
+    <div id="status">Loading live data… (the first request can take up to a minute)</div>
+    <div class="regime" id="regime"></div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+    <div class="row"><span>Low volatility</span><span id="prob"></span><span>High volatility</span></div>
+    <div class="sub" id="asof" style="margin:10px 0 0"></div>
+  </div>
+
+  <div class="card">
+    <strong>Model</strong>
+    <div class="meta" style="margin-top:10px">
+      <div><span>Type</span><b id="m-model">–</b></div>
+      <div><span>Test ROC-AUC</span><b id="m-auc">–</b></div>
+      <div><span>Last trained</span><b id="m-trained">–</b></div>
+      <div><span>Data up to</span><b id="m-data">–</b></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <strong>Key inputs today</strong>
+    <table id="inputs" style="margin-top:8px"></table>
+  </div>
+
+  <small>Educational project, not trading advice. <a href="/docs">API docs</a></small>
+</div>
+
+<script>
+const KEY_INPUTS = ["vix", "us_vix", "vol_5d", "vol_20d", "vol_ratio", "ret_5d", "drawdown_60d"];
+
+function setText(id, value) { document.getElementById(id).textContent = value; }
+
+async function load() {
+  try {
+    const [latestRes, healthRes] = await Promise.all([fetch("/predict/latest"), fetch("/health")]);
+    if (healthRes.ok) {
+      const h = await healthRes.json();
+      setText("m-model", h.model ?? "–");
+      setText("m-auc", h.model_roc_auc != null ? h.model_roc_auc.toFixed(3) : "–");
+      setText("m-trained", h.trained_at ? h.trained_at.slice(0, 10) : "–");
+      setText("m-data", h.data_end ?? "–");
+    }
+    if (!latestRes.ok) {
+      const err = await latestRes.json().catch(() => ({}));
+      throw new Error(err.detail || "Live data unavailable");
+    }
+    const d = await latestRes.json();
+    const pct = Math.round(d.high_vol_probability * 100);
+    const high = d.regime === "HIGH";
+    setText("status", "");
+    setText("regime", d.regime + " VOLATILITY");
+    document.getElementById("regime").style.color = high ? "var(--high)" : "var(--low)";
+    const fill = document.getElementById("fill");
+    fill.style.width = pct + "%";
+    fill.style.background = high ? "var(--high)" : "var(--low)";
+    setText("prob", pct + "% probability of high volatility");
+    setText("asof", "Based on market data up to " + d.as_of);
+
+    const table = document.getElementById("inputs");
+    table.textContent = "";
+    for (const key of KEY_INPUTS) {
+      if (!(key in d.features)) continue;
+      const tr = document.createElement("tr");
+      const a = document.createElement("td"); a.textContent = key;
+      const b = document.createElement("td"); b.textContent = d.features[key].toFixed(4);
+      tr.append(a, b); table.appendChild(tr);
+    }
+  } catch (e) {
+    const s = document.getElementById("status");
+    s.className = "err";
+    s.textContent = "Could not load live prediction: " + e.message;
+  }
+}
+load();
+</script>
+</body>
+</html>

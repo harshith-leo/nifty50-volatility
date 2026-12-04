@@ -1,4 +1,4 @@
-
+from fastapi.responses import FileResponse
 import json
 import joblib
 import time
@@ -16,6 +16,9 @@ from features import TICKERS, download, build_features
 # --------------------------------------------------
 
 app = FastAPI(title="Nifty Volatility API")
+@app.get("/dashboard", include_in_schema=False)
+def dashboard():
+    return FileResponse("static/dashboard.html")
 
 
 # --------------------------------------------------
