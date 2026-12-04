@@ -57,6 +57,12 @@
     <table id="inputs" style="margin-top:8px"></table>
   </div>
 
+  <div class="card">
+    <strong>Live track record</strong>
+    <div class="sub" id="track-summary" style="margin:6px 0 10px">Loading…</div>
+    <table id="history"></table>
+  </div>
+
   <small>Educational project, not trading advice. <a href="/docs">API docs</a></small>
 </div>
 
@@ -106,6 +112,42 @@ async function load() {
     s.textContent = "Could not load live prediction: " + e.message;
   }
 }
+const LOG_URL = "https://raw.githubusercontent.com/harshith-leo/nifty50-volatility/main/data/predictions.csv";
+
+async function loadHistory() {
+  const summary = document.getElementById("track-summary");
+  try {
+    const res = await fetch(LOG_URL);
+    if (!res.ok) throw new Error("log not available yet");
+    const lines = (await res.text()).trim().split("\n").slice(1).filter(Boolean);
+    const rows = lines.map(l => {
+      const [date, prob, regime, realized, correct] = l.split(",");
+      return { date, prob: parseFloat(prob), regime, realized, correct };
+    });
+    const resolved = rows.filter(r => r.correct === "0" || r.correct === "1");
+    const hits = resolved.filter(r => r.correct === "1").length;
+    summary.textContent = resolved.length
+      ? "Live accuracy: " + Math.round(100 * hits / resolved.length) + "% (" + hits + " of " + resolved.length + " resolved predictions)"
+      : "Predictions are logged daily. Results appear once 5 trading days have passed.";
+
+    const table = document.getElementById("history");
+    table.textContent = "";
+    for (const r of rows.slice(-10).reverse()) {
+      const outcome = r.correct === "1" ? "✓ correct" : r.correct === "0" ? "✗ wrong" : "pending";
+      const tr = document.createElement("tr");
+      for (const text of [r.date, r.regime + " (" + Math.round(r.prob * 100) + "%)", outcome]) {
+        const td = document.createElement("td");
+        td.textContent = text;
+        tr.appendChild(td);
+      }
+      table.appendChild(tr);
+    }
+  } catch (e) {
+    summary.textContent = "Track record not available yet.";
+  }
+}
+loadHistory();
+
 load();
 </script>
 </body>
